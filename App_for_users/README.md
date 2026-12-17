@@ -1,6 +1,6 @@
 # Canvas Companion
 
-Aplicação local para estudantes que usam Canvas. O portfólio pode distribuir o executável pronto ou os pequenos instaladores; estes baixam o ZIP público do código-fonte no Google Drive. A interface é servida pelo próprio aplicativo local.
+Aplicação local para estudantes que usam Canvas. Para instalar a versão desktop, comece pelo [guia rápido](../README.md#instalar-e-começar). Os instaladores baseados em código-fonte são uma alternativa e baixam um ZIP público do Google Drive. A interface é servida pelo próprio aplicativo local.
 
 ## O que o aluno consegue fazer
 
@@ -25,9 +25,9 @@ Gere o ZIP do código, os instaladores de fonte e o executável do sistema atual
 
 O app Electron abre a interface em uma janela própria e inclui o backend Python; não precisa de navegador nem de Python instalado na máquina do aluno. Baixe os instaladores Windows e Linux na [página de releases](https://github.com/SamuelMatos78/canvas-companion/releases). O Windows usa instalador NSIS e o Linux usa AppImage.
 
-Para compilar localmente, instale Node.js 22 ou superior, instale as dependências de build Python acima e execute `npm install` dentro de `desktop/`. Depois rode `npm run dist:win` no Windows ou `npm run dist:linux` no Linux. O pacote fica em `desktop/release/`.
+Para compilar localmente, instale Node.js 22 ou superior, instale as dependências de build Python acima e execute `npm ci` dentro de `desktop/`. Depois rode `npm run dist:win` no Windows ou `npm run dist:linux` no Linux. O pacote fica em `desktop/release/`.
 
-O atualizador verifica releases ao iniciar e a cada seis horas. Quando encontra uma versão nova, pergunta se deve baixar; depois do download, permite reiniciar para instalar ou aplicar a atualização ao fechar o app. O GitHub Actions publica o instalador e os metadados de atualização quando uma tag `v*` é enviada. A versão em `desktop/package.json` deve corresponder à tag, por exemplo `0.5.2` com `v0.5.2`. Como a release compartilhada é a `v0.5.0`, esta é a primeira versão Electron, `v0.5.1`.
+O atualizador verifica releases ao iniciar e a cada seis horas. Quando encontra uma versão nova, pergunta se deve baixar; depois do download, permite reiniciar para instalar ou aplicar a atualização ao fechar o app. O GitHub Actions publica o instalador e os metadados de atualização quando uma tag `v*` é enviada. A versão em `desktop/package.json` deve corresponder à tag, por exemplo `0.6.0` com `v0.6.0`.
 
 O executável standalone PyInstaller e os instaladores baseados em fonte descritos abaixo continuam disponíveis como alternativas. Builds antigos do PyInstaller não contêm o atualizador Electron; é necessário instalar manualmente o primeiro instalador Electron da página de releases para receber as próximas atualizações dentro do app.
 
@@ -75,8 +75,8 @@ Windows: deixe `install.cmd` e `install.ps1` juntos na mesma pasta e dê dois cl
 
 Linux:
 
-    chmod +x install.sh
-    ./install.sh
+    chmod +x canvas-companion-linux-install.sh
+    ./canvas-companion-linux-install.sh
 
 Com o executável, abra `Canvas-Companion` para iniciar a interface. Para depurar, abra um terminal na pasta e execute `./Canvas-Companion debug` no Linux ou `Canvas-Companion.exe debug` no Windows. Com o instalador de fonte, abra um terminal novo e rode `puc` para abrir a interface ou `puc debug` para ver o diagnóstico local. A CLI funciona sem Node.js. PDFs com texto selecionável podem ser resumidos sem componentes adicionais; PDFs digitalizados precisam de Poppler e Tesseract para OCR.
 
