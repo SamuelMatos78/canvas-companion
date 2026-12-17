@@ -1,268 +1,102 @@
-# Canvas Companion — coleta do Canvas e apoio por IA
+# Canvas Companion
 
-## Versão para alunos
+Aplicativo desktop para quem estuda no Canvas LMS. Em vez de procurar prazos, enunciados e anexos em páginas separadas de cada disciplina, você sincroniza o que já pode acessar no Canvas e usa uma biblioteca local para encontrar materiais e preparar exercícios. A prática funciona sem IA. Se você habilitar um modelo, a resposta sugerida fica separada do seu trabalho para revisão. **O aplicativo não envia respostas nem altera atividades no Canvas.**
 
-O Canvas Companion em App_for_users/ oferece uma interface local com modo
-noturno, configuração guiada do Canvas, escolha de provedor de IA, busca de
-arquivos e atividades, automações e validade local de seis meses por curso. O
-app desktop Electron abre a interface numa janela própria, inclui o backend
-Python e verifica atualizações publicadas no GitHub Releases. Os builds Windows
-e Linux são gerados pelo workflow de release ao enviar uma tag `v*`. Também
-continuam disponíveis executáveis standalone PyInstaller, instaladores de fonte
-e um ZIP enxuto para publicar o código no Google Drive. Os passos estão em
-App_for_users/README.md.
+## Instalar e começar
 
-O projeto sincroniza materiais e atividades do Canvas, cria uma area limpa para
-pratica e, quando uma LLM OpenAI-compatible estiver disponivel, gera uma
-resposta recomendada separada. Ele **nao envia respostas nem altera atividades
-no Canvas**.
+Abra a [release mais recente](https://github.com/SamuelMatos78/canvas-companion/releases/latest) e escolha o pacote desktop em **Assets**:
 
-## Download do app
-Você poderá baixar o app no site: [https://samuelmatos.dev/#tp=canvas-companion]
-## Instalacao limpa
-
-No PowerShell, a partir desta pasta:
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-```
-
-OCR de PDF tambem requer Poppler e Tesseract instalados no Windows. O script
-`preparos/prep.ps1` instala o Poppler; o executavel do Tesseract precisa estar no
-`PATH`.
-
-## 1. Configurar e coletar atividades do Canvas
-
-Copie `canvas_integracao/resumidor/res.env.example` para
-`canvas_integracao/resumidor/res.env` e preencha `TOKEN_CANVAS`. O arquivo real
-esta ignorado pelo Git.
-
-O coletor recebe a URL visual que voce usa no navegador e a converte
-internamente:
-
-| URL visual | Endpoint consultado |
+| Sistema | Arquivo |
 | --- | --- |
-| `/courses/283059/assignments/` | `/api/v1/courses/283059/assignments` |
-| `/courses/283059/assignments/123` | `/api/v1/courses/283059/assignments/123` |
+| Windows 64 bits (x64) | Instalador `Canvas-Companion-<versão>-Windows-x64.exe` |
+| Linux 64 bits (x86_64) | `Canvas-Companion-<versão>-Linux-x86_64.AppImage` |
 
-Para buscar somente as atividades do curso indicado:
+No Windows, abra o instalador. No Linux, em um terminal na pasta do download, marque o AppImage como executável e abra-o. Exemplo para a [v0.6.0](https://github.com/SamuelMatos78/canvas-companion/releases/tag/v0.6.0):
 
-```powershell
-python canvas_integracao/resumidor/resumidor.py --course-url "https://pucminas.instructure.com/courses/283059/assignments/" --only-assignments
+```bash
+chmod +x Canvas-Companion-0.6.0-Linux-x86_64.AppImage
+./Canvas-Companion-0.6.0-Linux-x86_64.AppImage
 ```
 
-Para validar metadados sem baixar anexos, e incluir mais de uma materia:
+Os pacotes desktop já incluem o Python. Arquivos `.blockmap` e `.yml` são usados pelo atualizador; não são instaladores. O [guia de distribuição](App_for_users/README.md) descreve também os binários independentes e os instaladores baseados no código-fonte.
 
-```powershell
-python canvas_integracao/resumidor/resumidor.py --course-url "https://pucminas.instructure.com/courses/283059/assignments/" --course-id OUTRO_ID --only-assignments --metadata-only
+1. Em **Primeiros passos**, informe a URL da sua instituição no Canvas e seu token pessoal.
+2. Na **Visão geral**, use **Sincronizar Canvas**. Encontre prazos em **Cursos e atividades** e anexos em **Arquivos e materiais**.
+3. Em **Automações**, use **Preparar exercícios**. O app cria uma cópia local dos materiais para você trabalhar sem editar os downloads originais.
+4. Acompanhe a operação em **Execuções**. Se alguns anexos falharem, a coleta continua e o painel mostra **Concluída com avisos**, em vez de esconder a falha ou descartar toda a execução.
+
+## Como funciona
+
+| Componente | Papel |
+| --- | --- |
+| [Desktop Electron](desktop/main.js) | Inicia o backend Python empacotado em uma porta local escolhida na inicialização, abre a janela e encerra o backend ao fechar. A versão empacotada consulta o GitHub Releases para oferecer atualizações. |
+| [Interface](App_for_users/) e [API local](dashboard/api.py) | A interface e a CLI usam as mesmas automações e a mesma biblioteca. A interface organiza a fila em memória; o histórico de execuções fica em disco. |
+| [Coletor do Canvas](canvas_integracao/resumidor/resumidor.py) | Aceita a URL de curso ou atividade usada no navegador, consulta a API paginada do Canvas e busca detalhes das atividades, inclusive o estado da entrega do aluno. Uma falha pontual de download não impede a coleta dos outros itens. |
+| [Preparação de exercícios](exercitor/fazer_exerc.py) e [leitura de materiais](bibliotecario/reader.py) | Separam a prática, a geração opcional por IA e a exportação. Assim, é possível preparar a área de trabalho ou converter um resultado já salvo sem chamar o modelo. |
+
+O limite entre **material sincronizado**, **área de prática** e **rascunho da IA** é parte do desenho do app. O preparador não sobrescreve arquivos já criados na área de prática. Projetos ZIP passam por validação de caminhos e limites de quantidade e tamanho antes da extração.
+
+```text
+<atividade>/
+  ambiente_pratica/   # enunciado.md, anexos em arquivos/ e projetos ZIP extraídos quando houver
+  resolucao_ia/       # saída opcional, separada da área em que você trabalha
 ```
 
-Sem `--course-url` ou `--course-id`, o programa percorre os cursos ativos. Use
-`--refresh-courses` para renovar o cache `cursos.json`. A listagem e paginada;
-cada atividade recebe uma consulta individual de detalhe e o estado da
-submissao do usuario atual.
+A etapa de geração guarda uma resposta estruturada com texto em Markdown, que pode ser exportada para revisão sem consultar o modelo de novo. Nenhum desses formatos é enviado automaticamente.
 
-Se um arquivo responder 403 ou falhar por outro motivo, o erro e exibido e o
-coletor continua com os proximos arquivos, secoes e cursos. Ao final, o processo
-retorna codigo `1` quando houve itens ignorados, permitindo detectar uma coleta
-parcial sem interrompe-la no primeiro erro.
+### Dados e uso de IA
 
-## 2. Criar o ambiente limpo de pratica
+O serviço local escuta em `127.0.0.1`. Tokens e chaves são guardados no perfil do usuário, em arquivo **não criptografado**. Não compartilhe o arquivo de configuração, os arquivos `.env` ou a biblioteca sincronizada.
 
-Este modo nao chama LLM e nao exige `OPENAI_API_KEY`:
+Ao usar um modelo remoto, a pergunta e trechos relevantes dos materiais podem ser enviados ao provedor escolhido. O assistente usa ferramentas de consulta aos dados sincronizados e exige suporte a chamadas de ferramentas no modelo e no servidor. Para manter essa etapa na sua máquina, use um endpoint local ou deixe a IA desativada. A validade de seis meses exibida para cada curso é apenas um controle local de acompanhamento; ela não altera a matrícula no Canvas.
+
+## Usar pelo código-fonte
+
+O ambiente abaixo usa Python 3.12, a versão usada pelo [workflow de release](.github/workflows/build-electron-releases.yml). Na raiz do repositório:
+
+**Linux**
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python puc.py debug
+.venv/bin/python puc.py serve --port 0 --no-browser
+```
+
+**Windows (PowerShell)**
 
 ```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe puc.py debug
+.\.venv\Scripts\python.exe puc.py serve --port 0 --no-browser
+```
+
+No navegador, abra a URL local impressa por `serve`. Esse caminho serve a interface no navegador sem instalar Node.js. Para empacotar a janela Electron, veja o [guia de build](App_for_users/README.md#aplicativo-desktop-electron). OCR de PDFs digitalizados requer Poppler e Tesseract no sistema; PDFs com texto selecionável não precisam de OCR.
+
+### Exemplos de terminal
+
+Com o ambiente virtual ativo e uma biblioteca sincronizada:
+
+```bash
+python puc.py entregas --dias 7
+python puc.py actions
 python exercitor/fazer_exerc.py --prepare-only
-```
-
-Dentro de cada atividade, ele cria:
-
-```text
-ambiente_pratica/
-  enunciado.md
-  arquivos/          # copia preservada dos anexos originais
-  projetos/          # conteudo de projetos ZIP, sem sobrescrever seu trabalho
-```
-
-Arquivos que voce ja criou ou alterou em `ambiente_pratica` nao sao
-sobrescritos numa nova execucao. ZIPs passam por limites de quantidade/tamanho e
-por validacao contra caminhos maliciosos antes da extracao.
-
-## 3. Gerar a resposta recomendada com uma LLM local
-
-Copie `exercitor/.env.example` para `exercitor/.env` e configure, por exemplo:
-
-```dotenv
-OPENAI_PROVIDER=local
-OPENAI_BASE_URL=http://127.0.0.1:8080/v1
-OPENAI_MODEL=
-OPENAI_API_KEY=
-```
-
-`OPENAI_MODEL` vazio escolhe o primeiro modelo retornado por `/v1/models`.
-Preencha-o com um ID exato para escolher outro modelo. `OPENAI_API_KEY` e
-opcional. `OPENAI_CHAT_COMPLETIONS_URL` aceita uma rota completa quando o
-servidor nao segue `BASE_URL + /chat/completions`. Entao rode:
-
-```powershell
-python exercitor/fazer_exerc.py
-```
-
-A resposta fica isolada do material de pratica:
-
-```text
-resolucao_ia/
-  resultado_ia.json          # contrato estruturado + metadados de entrega
-  resultado_ia.md            # documento legivel, derivado da resposta Markdown
-  resultado_ia.pdf           # PDF vetorial e paginado, pronto para revisao
-  resposta_para_canvas.html  # somente para online_text_entry
-```
-
-A LLM continua obrigada a devolver JSON valido. Dentro dele,
-`resultado.resposta_sugerida` e uma string Markdown completa; a conversao para
-arquivo ou texto online acontece depois, sem pedir que o modelo misture JSON,
-HTML e PDF. O bloco `entrega_canvas` registra os tipos aceitos, o tipo escolhido,
-o arquivo principal e os parametros correspondentes da API do Canvas. Nenhum
-conteudo e enviado automaticamente.
-
-Para reconverter respostas que ja existem sem chamar a LLM novamente:
-
-```powershell
 python exercitor/fazer_exerc.py --export-existing
 ```
 
-Arquivos de codigo-fonte e os textos dentro de ZIPs entram no contexto da LLM.
-A pasta `resolucao_ia` e uma resposta recomendada final para revisao; o programa
-nao altera automaticamente o codigo do projeto nem envia a entrega ao Canvas.
+`entregas` escreve JSON com prazo, descrição, atividade e matéria. Para preparar apenas uma atividade, use `python puc.py prepare --course NOME_DA_PASTA --assignment-id ID_DA_ATIVIDADE`. Os comandos `solve`, `export` e `summarize` também aceitam filtro por matéria; `puc.py <comando> --help` mostra os filtros de cada um.
 
-As variaveis `LLM_*` e as antigas `MARITACA_*` continuam aceitas como aliases,
-mas novas configuracoes devem usar `OPENAI_*`.
-
-## Resumir materiais de aula
-
-O bibliotecario usa o mesmo cliente OpenAI-compatible:
-
-```powershell
-python bibliotecario/reader.py --root canvas_integracao/resumidor/downloads_canvas
-```
-
-Configure-o copiando `bibliotecario/.env.example` para `bibliotecario/.env`.
-
-## Testes
-
-Os testes automatizados nao chamam uma LLM real:
-
-```powershell
-python -m pip install -r requirements-dev.txt
-python -m pytest -q
-```
-
-O teste de integracao manual do Canvas deve usar `--metadata-only`, um diretorio
-temporario e ao menos dois cursos. Nunca inclua `res.env`, downloads pessoais ou
-respostas geradas no controle de versao.
-
-Ha tambem um smoke test reproduzivel que valida lista, detalhe, submissao e o
-CLI completo de criacao dos ambientes em duas materias, sem baixar anexos e sem
-chamar LLM:
-
-```powershell
-python tests/live_canvas_smoke.py --course-url "https://pucminas.instructure.com/courses/283059/assignments/" --course-id OUTRO_ID
-```
-
-Acrescente `--download-one-per-course` para exigir e testar um anexo de ate
-25 MiB por materia e sua copia para o ambiente de pratica. Os dados temporarios
-sao apagados ao final.
-
-## Painel integrado
-
-O `Canvas Companion` reúne agenda, matérias, biblioteca e todas as automações em uma
-interface local. Para abrir, dê dois cliques em:
-
-```text
-dashboard\ABRIR_PUC_CENTRAL.cmd
-```
-
-Ele mostra os dados já baixados, verifica a LLM local e permite atualizar os
-conteúdos sem enviar ou alterar entregas no Canvas.
-
-O executável e a versão em script usam a mesma biblioteca:
-`%LOCALAPPDATA%\PUC Central\data` no Windows e `~/.local/share/puc-central/data`
-no Linux (ou `PUC_DATA_ROOT`, se definido). Instalações antigas que ainda têm
-`canvas_integracao/resumidor/downloads_canvas` continuam usando essa pasta até
-que ela seja movida para o local comum.
-
-A tela **Execuções** acompanha cada automação: etapa atual, progresso por curso,
-atividade ou PDF, contadores (baixados, copiados, já existentes, erros), lista de
-problemas com explicação, log completo filtrável, cancelamento e "Executar
-novamente". Enquanto uma automação roda, as outras podem ser colocadas em uma
-fila, executada em ordem, que pode ser reorganizada ou esvaziada na mesma tela.
-A fila fica na memória e é descartada ao fechar o app. O histórico fica em `execucoes/` dentro da pasta de dados e inclui as
-execuções iniciadas pela CLI. Uma coleta em que só alguns arquivos falham aparece
-como "Concluída com avisos".
-
-No Ubuntu, prepare e abra o painel com:
+Para consultar somente metadados pelo coletor, copie [`res.env.example`](canvas_integracao/resumidor/res.env.example) para `res.env` na mesma pasta e preencha seu token. Substitua o exemplo pelo endereço do curso a que você tem acesso:
 
 ```bash
-cd dashboard
-npm ci
-chmod +x iniciar_dashboard.sh ABRIR_PUC_CENTRAL.desktop
-./iniciar_dashboard.sh
+python canvas_integracao/resumidor/resumidor.py --course-url "https://sua-instituicao.instructure.com/courses/123/assignments/" --only-assignments --metadata-only
 ```
 
-Também é possível abrir `dashboard/ABRIR_PUC_CENTRAL.desktop` pelo gerenciador
-de arquivos. O backend agora reconhece ambientes virtuais tanto em
-`Scripts/python.exe` (Windows) quanto em `bin/python3` (Ubuntu/Linux).
+Sem `--course-url` ou `--course-id`, o coletor percorre os cursos ativos. Para configurar um modelo compatível na CLI, use os exemplos de [exercícios](exercitor/.env.example) e [resumos](bibliotecario/.env.example).
 
-## CLI integrada
+### Verificação local
 
-As mesmas consultas e automacoes do painel tambem estao disponiveis por uma
-unica interface de terminal:
+Sem token do Canvas nem chave de IA, `puc.py debug` confere ambiente e dependências. Depois de iniciar `serve`, abra `/api/health` na URL local exibida; a API deve retornar `"ok": true`. Esses passos verificam a inicialização local, não a integração com um curso ou um provedor remoto.
 
-```powershell
-puc
-puc debug
-python puc.py status
-python puc.py entregas
-python puc.py update
-python puc.py assignments
-python puc.py prepare
-python puc.py solve
-python puc.py export
-python puc.py summarize
-```
-
-`python puc.py entregas` retorna um array JSON com `data_entrega`, `descricao`,
-`nome_atividade` e `materia`. A janela padrão é de 14 dias e a descrição é
-limitada a 100 caracteres. Os limites podem ser alterados com `--dias` e
-`--limite-descricao` (ou `--days` e `--description-limit`).
-
-As operacoes de exercicios e resumos tambem aceitam execucao direcionada:
-
-```powershell
-python puc.py solve --course PROGRAMACAO_2 --assignment-id 1413883
-python puc.py prepare --course PROGRAMACAO_2 --assignment-id 1413883
-python puc.py export --course PROGRAMACAO_2 --assignment-id 1413883
-python puc.py summarize --course PROGRAMACAO_2
-```
-
-Sem `--assignment-id`, `solve`, `prepare` e `export` processam somente a materia
-selecionada. Use `--force` em `solve` ou `summarize` para substituir resultados
-existentes.
-
-`python puc.py actions` lista todas as operacoes. Os aliases em portugues
-(`atualizar`, `atividades`, `preparar`, `responder`, `converter` e `resumir`)
-tambem sao aceitos. As execucoes no terminal sao sincronas, exibem a saida em
-tempo real e retornam o mesmo codigo de saida usado pelos scripts internos.
-
-Para diagnosticar Python e dependências sem preparar um ambiente virtual,
-extraia o ZIP do código-fonte e rode `py -3 puc.py debug` no Windows ou
-`python3 puc.py debug` no Linux.
-
-No painel, a secao **Execucao direcionada** oferece os mesmos filtros. A
-interface tambem possui modo noturno, escolhido automaticamente pela preferencia
-do sistema na primeira abertura e salvo neste dispositivo depois da alternancia
-manual.
-
--> Colaborador de porte para Windows: [https://github.com/ViniciusRezendeA]
+Porte para Windows: [ViniciusRezendeA](https://github.com/ViniciusRezendeA).
